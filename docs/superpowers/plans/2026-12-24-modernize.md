@@ -1,0 +1,102 @@
+# Modernize the hostname role: implementation plan
+
+> Run by the line's own session, task by task: the tasks are small and build on each other.
+
+**Status:** In progress
+**Spec:** `docs/superpowers/specs/2026-12-24-modernize-design.md`
+**Goal:** a role that is lint-clean on ansible-core 2.21, tests its own checkout and has CI, with
+its variable and behaviour unchanged.
+
+## Global constraints
+
+- `hostname_custom_name`, its default (`inventory_hostname_short`) and the `configuration` tag stay.
+- Versions: ansible-core 2.21.7, ansible-lint 26.11.1, cryptography 50.0.2, actions/checkout v7.0.1
+  (commit `3d3c42e5aac5ba805825da76410c181273ba90b1`).
+- No lint skip rule, no `noqa`. No dependency beyond those four.
+- Files: `tasks/`, `meta/`, `tests/`, `README.md`, `.ansible-lint`, `.github/workflows/ci.yml` and
+  `docs/superpowers/` only.
+- "Lint" and "syntax check" below mean the commands of done-when 2, run with the versions above.
+
+## Review focus
+
+- A checkout in a folder with another name: the test playbook must load the role from that folder.
+  Pinned in task 1, step 4.
+- A fully qualified `hostname_custom_name`: stored unchanged, not shortened. Pinned in task 4.
+- A fully qualified inventory name without a custom name: only the short part is used. Pinned in
+  task 2, the default-name step.
+- Check mode: reports the change and does not make it. Pinned in task 4.
+- A deprecated module in the role: both commands exit 0, so only the output check catches it. Pinned
+  in task 2, step 3.
+
+## Task 1: lint-clean role that tests its own checkout
+
+**Depends on:** nothing.
+**Files:** modify `tasks/main.yml`, `meta/main.yml`, `tests/test.yml`; create `.ansible-lint`.
+
+- [ ] **Step 1.** Create `.ansible-lint` with `profile: production`, `strict: true`,
+  `offline: true`.
+- [ ] **Step 2.** Run lint. Expected: exit 2, the 7 errors and 1 warning the spec lists. Run the
+  playbook with `--list-tasks`. Expected: the role is `../../ansible-role-hostname`.
+- [ ] **Step 3.** Change the files:
+  - `tasks/main.yml`: task `Set machine hostname`, module `ansible.builtin.hostname`, name
+    `"{{ hostname_custom_name | default(inventory_hostname_short) }}"`.
+  - `meta/main.yml`: `min_ansible_version: "2.21"`; `galaxy_tags` for `categories`; platforms Ubuntu
+    `noble`, `resolute`; Debian `trixie`; EL `"9"`, `"10"`; Fedora `"44"`; no trailing blank lines.
+  - `tests/test.yml`: play `Test the hostname role`, `hosts: all`, `become: true`, and the one role
+    `"{{ playbook_dir | dirname }}"`.
+- [ ] **Step 4.** Run lint and the syntax check. Expected: both exit 0 and print no deprecation. Run
+  `--list-tasks`. Expected: `Set machine hostname`, which only this checkout's role has.
+- [ ] **Step 5.** Commit: `Update the role to current Ansible syntax and metadata`.
+
+## Task 2: CI workflow
+
+**Depends on:** task 1 (runs its test playbook and lint configuration).
+**Files:** create `.github/workflows/ci.yml`.
+
+- [ ] **Step 1.** Write the workflow: name `CI`, trigger `pull_request`, `permissions: contents:
+  read`, one job on `ubuntu-24.04` whose default shell is `bash` (so `pipefail` holds), and these
+  steps:
+  1. Checkout, pinned by the commit id with the version as comment, `persist-credentials: false`.
+  2. Install the three packages at their versions in a virtual environment under `$RUNNER_TEMP`, and
+     add its `bin` to `$GITHUB_PATH`.
+  3. Syntax check with its output through `tee` to a log, then `! grep -i deprecat <log>`.
+  4. `ansible-lint` in the same form.
+  5. Default name: `ansible-playbook -i web01.example.com, -c local tests/test.yml`, then `hostname`
+     and `/etc/hostname` must both be `web01`.
+  6. Custom name: the same with `-e hostname_custom_name=role-test`, both must be `role-test`; a
+     second run must report `changed=0` and `failed=0`.
+- [ ] **Step 2.** Run lint, which also checks the workflow against its schema. Expected: exit 0.
+- [ ] **Step 3.** Revert checks, each in a scratch copy and never in the checkout. Take the commands
+  from the workflow file, so what is tested is what CI runs:
+  - an `ansible.builtin.apt_key` task added: step 3 fails;
+  - the default changed to `inventory_hostname`: step 5 fails;
+  - a task that always reports a change: step 6 fails;
+  - the `master` version of `tasks/main.yml`: step 4 fails;
+  - unchanged: steps 3 to 6 pass.
+- [ ] **Step 4.** Commit: `Run the syntax check, lint and the role itself on every PR`.
+
+## Task 3: README
+
+**Depends on:** task 1 (names its versions and platforms).
+**Files:** modify `README.md`.
+
+- [ ] **Step 1.** Add a Requirements section: ansible-core 2.21 or later, the systems from
+  `meta/main.yml`, and one line that the role's variable and behaviour are unchanged.
+- [ ] **Step 2.** Write the example with one key per line: a named play, `hosts: servers`, and role
+  `MichaelRigart.hostname` with `become: true` and `hostname_custom_name: custom_name`.
+- [ ] **Step 3.** Syntax-check that example against a scratch roles path in which
+  `MichaelRigart.hostname` links to this checkout. Expected: exit 0.
+- [ ] **Step 4.** Commit: `Document the supported Ansible version and systems`.
+
+## Task 4: prove it on every listed system, then finish
+
+**Depends on:** tasks 1 to 3.
+
+- [ ] **Step 1.** In a systemd container for each of Ubuntu 24.04 and 26.04, Debian 13, AlmaLinux 9
+  and 10, and Fedora 44, run workflow steps 5 and 6 from the finished branch, then a run with
+  `hostname_custom_name=web02.example.com` (stored as given; the second run reports `changed=0`) and
+  a `--check` run (reports a change, leaves the name alone). Unmount Docker's `/etc/hostname` first.
+- [ ] **Step 2.** Final whole-branch review and the pre-merge review; fix what they find.
+- [ ] **Step 3.** Push `feat/modernize`, open the PR against `master` and wait for its CI.
+- [ ] **Step 4.** Set the spec and this plan to `Implemented` with the PR's link. That commit gets
+  its own pre-merge review and CI run.
