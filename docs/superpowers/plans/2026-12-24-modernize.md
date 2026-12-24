@@ -59,20 +59,29 @@ its variable and behaviour unchanged.
   1. Checkout, pinned by the commit id with the version as comment, `persist-credentials: false`.
   2. Install the three packages at their versions in a virtual environment under `$RUNNER_TEMP`, and
      add its `bin` to `$GITHUB_PATH`.
-  3. Syntax check with its output through `tee` to a log, then `! grep -i deprecat <log>`.
+  3. Syntax check with stdout and stderr (`2>&1`, where Ansible prints warnings) through `tee` to a
+     log, then `! grep -i deprecat <log>` as the last command.
   4. `ansible-lint` in the same form.
   5. Default name: `ansible-playbook -i web01.example.com, -c local tests/test.yml`, then `hostname`
      and `/etc/hostname` must both be `web01`.
   6. Custom name: the same with `-e hostname_custom_name=role-test`, both must be `role-test`; a
      second run must report `changed=0` and `failed=0`.
 - [ ] **Step 2.** Run lint, which also checks the workflow against its schema. Expected: exit 0.
-- [ ] **Step 3.** Revert checks, each in a scratch copy and never in the checkout. Take the commands
-  from the workflow file, so what is tested is what CI runs:
-  - an `ansible.builtin.apt_key` task added: step 3 fails;
-  - the default changed to `inventory_hostname`: step 5 fails;
-  - a task that always reports a change: step 6 fails;
-  - the `master` version of `tasks/main.yml`: step 4 fails;
-  - unchanged: steps 3 to 6 pass.
+- [ ] **Step 3.** Revert checks, each on a scratch copy and never in the checkout. Take the commands
+  from the workflow file, so what is tested is what CI runs. Steps 5 and 6 change the hostname of
+  the machine they run on, so they run only inside a disposable Ubuntu 24.04 systemd container,
+  never on the Mac. "Step" below is a workflow step:
+
+  | Copy | Must fail | Through |
+  |---|---|---|
+  | an `ansible.builtin.apt_key` task added | step 3 | the deprecation condition (the command exits 0) |
+  | the `origin/master` version of `tasks/main.yml` | step 4 | the exit code of `ansible-lint` |
+  | unchanged, but with cryptography 51.0.1 | step 4 | the deprecation condition (the command exits 0) |
+  | the default changed to `inventory_hostname` | step 5 | the name comparison |
+  | `hostname_custom_name` ignored | step 6 | the name comparison; step 5 still passes |
+  | a task that always reports a change | step 6 | the second run's recap |
+  | unchanged | none | steps 3 to 6 pass |
+
 - [ ] **Step 4.** Commit: `Run the syntax check, lint and the role itself on every PR`.
 
 ## Task 3: README
@@ -93,10 +102,17 @@ its variable and behaviour unchanged.
 **Depends on:** tasks 1 to 3.
 
 - [ ] **Step 1.** In a systemd container for each of Ubuntu 24.04 and 26.04, Debian 13, AlmaLinux 9
-  and 10, and Fedora 44, run workflow steps 5 and 6 from the finished branch, then a run with
-  `hostname_custom_name=web02.example.com` (stored as given; the second run reports `changed=0`) and
-  a `--check` run (reports a change, leaves the name alone). Unmount Docker's `/etc/hostname` first.
-- [ ] **Step 2.** Final whole-branch review and the pre-merge review; fix what they find.
-- [ ] **Step 3.** Push `feat/modernize`, open the PR against `master` and wait for its CI.
-- [ ] **Step 4.** Set the spec and this plan to `Implemented` with the PR's link. That commit gets
+  and 10, and Fedora 44, from the finished branch, with Docker's `/etc/hostname` unmounted first:
+  - workflow steps 5 and 6;
+  - default name: a second run reports `changed=0`;
+  - `hostname_custom_name=web02.example.com`: live and stored name are exactly that, and a second
+    run reports `changed=0`;
+  - `--check` with another name: reports `changed=1` and leaves both names alone.
+- [ ] **Step 2.** On Ubuntu 24.04, show that the checks of step 1 can fail, each on a scratch copy:
+  a task that always reports a change only while `hostname_custom_name` is undefined fails the
+  default second run; a role that cuts the custom name at its first dot fails the fully qualified
+  check; `check_mode: false` on the task fails the `--check` run.
+- [ ] **Step 3.** Final whole-branch review and the pre-merge review; fix what they find.
+- [ ] **Step 4.** Push `feat/modernize`, open the PR against `master` and wait for its CI.
+- [ ] **Step 5.** Set the spec and this plan to `Implemented` with the PR's link. That commit gets
   its own pre-merge review and CI run.
