@@ -1,7 +1,7 @@
 # Bring the hostname role up to date with ansible-core 2.21
 
 **Status:** In progress
-**Sign-off:** pending
+**Sign-off:** Michael, 2026-12-24: "I follow your recommendations"
 **Date:** 2026-12-24
 **Branch:** `feat/modernize`
 **Size:** about 90 lines of non-test code, added plus deleted: `tasks/main.yml` (6),
