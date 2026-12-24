@@ -1,6 +1,6 @@
 # Bring the hostname role up to date with ansible-core 2.21
 
-**Status:** In progress
+**Status:** Implemented — https://github.com/michaelrigart/ansible-role-hostname/pull/1
 **Sign-off:** Michael, 2026-12-24: "I follow your recommendations"
 **Date:** 2026-12-24
 **Branch:** `feat/modernize`
