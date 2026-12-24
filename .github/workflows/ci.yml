@@ -1,0 +1,58 @@
+---
+name: CI
+
+"on":
+  pull_request:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test:
+    name: Test the role
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out the role
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Ansible and ansible-lint
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install \
+            ansible-core==2.21.7 ansible-lint==26.11.1 cryptography==50.0.2
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+
+      - name: Check the syntax
+        run: |
+          ansible-playbook -i tests/inventory tests/test.yml --syntax-check 2>&1 |
+            tee "$RUNNER_TEMP/syntax.log"
+          ! grep -i deprecat "$RUNNER_TEMP/syntax.log"
+
+      - name: Lint
+        run: |
+          ansible-lint 2>&1 | tee "$RUNNER_TEMP/lint.log"
+          ! grep -i deprecat "$RUNNER_TEMP/lint.log"
+
+      - name: Set the default hostname
+        run: |
+          ansible-playbook -i web01.example.com, -c local tests/test.yml
+          test "$(hostname)" = web01
+          test "$(cat /etc/hostname)" = web01
+
+      - name: Set a custom hostname, then again without a change
+        run: |
+          apply() {
+            ansible-playbook -i web01.example.com, -c local tests/test.yml \
+              -e hostname_custom_name=role-test
+          }
+          apply
+          test "$(hostname)" = role-test
+          test "$(cat /etc/hostname)" = role-test
+          apply | tee "$RUNNER_TEMP/second.log"
+          grep -q 'changed=0 .*failed=0' "$RUNNER_TEMP/second.log"
