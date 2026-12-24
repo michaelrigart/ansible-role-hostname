@@ -70,7 +70,8 @@ its variable and behaviour unchanged.
 - [ ] **Step 3.** Revert checks, each on a scratch copy and never in the checkout. Take the commands
   from the workflow file, so what is tested is what CI runs. Steps 5 and 6 change the hostname of
   the machine they run on, so they run only inside a disposable Ubuntu 24.04 systemd container,
-  never on the Mac. "Step" below is a workflow step:
+  never on the Mac. Unmount Docker's `/etc/hostname` in it first: `hostnamectl` cannot replace a
+  mounted file. "Step" below is a workflow step:
 
   | Copy | Must fail | Through |
   |---|---|---|
@@ -102,9 +103,10 @@ its variable and behaviour unchanged.
 **Depends on:** tasks 1 to 3.
 
 - [ ] **Step 1.** In a systemd container for each of Ubuntu 24.04 and 26.04, Debian 13, AlmaLinux 9
-  and 10, and Fedora 44, from the finished branch, with Docker's `/etc/hostname` unmounted first:
-  - workflow steps 5 and 6;
-  - default name: a second run reports `changed=0`;
+  and 10, and Fedora 44, from the finished branch, with Docker's `/etc/hostname` unmounted first,
+  in this order:
+  - workflow step 5, then the same default-name run again: it reports `changed=0`;
+  - workflow step 6;
   - `hostname_custom_name=web02.example.com`: live and stored name are exactly that, and a second
     run reports `changed=0`;
   - `--check` with another name: reports `changed=1` and leaves both names alone.
