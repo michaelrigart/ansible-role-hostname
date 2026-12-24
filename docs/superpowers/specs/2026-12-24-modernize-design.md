@@ -78,7 +78,8 @@ The unchanged role was run with ansible-core 2.21 in systemd containers.
 - **`.github/workflows/ci.yml`.** One job on `ubuntu-24.04`, on `pull_request`, with read-only
   permissions. The action is pinned by commit id, the packages by version, installed in a virtual
   environment with the runner's own Python 3.12. Its steps:
-  1. The syntax check; it also fails when the output mentions a deprecation.
+  1. The syntax check; it also fails when the output mentions a deprecation, because the command
+     itself exits 0 on a deprecated module such as `apt_key` and only prints a warning.
   2. `ansible-lint`, with the same extra condition.
   3. Apply the role for an inventory host `web01.example.com` without a custom name, and expect the
      live and stored hostname `web01`.
