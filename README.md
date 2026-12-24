@@ -19,7 +19,8 @@ Role Variables
 hostname_custom_name: set a custom hostname. If none specified, the short inventory hostname will be used as default.
 ```
 
-The name cannot contain an underscore: systemd rejects it and the run fails.
+The name cannot contain an underscore: the run fails, but only after systemd has stored the name without it (`db_01` becomes `db01`).
+This also applies to an inventory hostname used as the default.
 
 Example Playbook
 -------------------------
