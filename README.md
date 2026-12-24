@@ -8,7 +8,7 @@ Requirements
 ------------
 
 - ansible-core 2.21 or later.
-- A tested system: Ubuntu 24.04 or 26.04, Debian 13, EL 9 or 10, or Fedora 44.
+- A tested system: Ubuntu 24.04 or 26.04, Debian 13, EL 9 or 10 (tested on AlmaLinux), or Fedora 44.
 
 The role's variable and behaviour are the same as in earlier versions.
 
@@ -19,6 +19,8 @@ Role Variables
 hostname_custom_name: set a custom hostname. If none specified, the short inventory hostname will be used as default.
 ```
 
+The name cannot contain an underscore: systemd rejects it and the run fails.
+
 Example Playbook
 -------------------------
 
@@ -28,7 +30,7 @@ Example Playbook
   roles:
     - role: MichaelRigart.hostname
       become: true
-      hostname_custom_name: custom_name
+      hostname_custom_name: custom-name
 ```
 
 License

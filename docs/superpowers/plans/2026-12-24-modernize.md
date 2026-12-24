@@ -66,7 +66,9 @@ its variable and behaviour unchanged.
      and `/etc/hostname` must both be `web01`.
   6. Custom name: the same with `-e hostname_custom_name=role-test`, both must be `role-test`; a
      second run must report `changed=0` and `failed=0`.
-- [ ] **Step 2.** Run lint, which also checks the workflow against its schema. Expected: exit 0.
+- [ ] **Step 2.** Run lint. Expected: exit 0. It reads the workflow as plain YAML only, so check the
+  file once by hand against GitHub's workflow schema too, with `check-jsonschema --builtin-schema
+  vendor.github-workflows`. The PR's own run is the final proof.
 - [ ] **Step 3.** Revert checks, each on a scratch copy and never in the checkout. Take the commands
   from the workflow file, so what is tested is what CI runs. Steps 5 and 6 change the hostname of
   the machine they run on, so they run only inside a disposable Ubuntu 24.04 systemd container,
@@ -93,7 +95,8 @@ its variable and behaviour unchanged.
 - [ ] **Step 1.** Add a Requirements section: ansible-core 2.21 or later, the systems from
   `meta/main.yml`, and one line that the role's variable and behaviour are unchanged.
 - [ ] **Step 2.** Write the example with one key per line: a named play, `hosts: servers`, and role
-  `MichaelRigart.hostname` with `become: true` and `hostname_custom_name: custom_name`.
+  `MichaelRigart.hostname` with `become: true` and `hostname_custom_name: custom-name`. The old
+  example's `custom_name` fails on systemd, which rejects an underscore; say so at the variable.
 - [ ] **Step 3.** Syntax-check that example against a scratch roles path in which
   `MichaelRigart.hostname` links to this checkout. Expected: exit 0.
 - [ ] **Step 4.** Commit: `Document the supported Ansible version and systems`.
