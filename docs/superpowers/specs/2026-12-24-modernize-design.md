@@ -44,7 +44,8 @@ tested on, and CI uses the four pinned dependencies below.
 - **Decisions I expect to make without you.**
   1. `ansible-lint` reports something new on the real files: I fix the file and add no skip rule.
   2. The runner refuses a hostname change that works in the containers: I adapt how the CI step
-     calls the role. If the runner cannot do it at all, I drop that step and record it.
+     calls the role. The step stays: if the runner cannot do it at all, done-when 3 is not met and
+     I report that as the blocker.
   3. The workflow does not start because Actions is switched off for the repository: that is a
      forge setting, so I park it for you and finish the rest.
 
