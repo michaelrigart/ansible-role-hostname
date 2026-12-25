@@ -3,56 +3,79 @@ name: CI
 
 "on":
   pull_request:
+  push:
+    branches:
+      - main
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
 
 permissions:
   contents: read
 
-defaults:
-  run:
-    shell: bash
-
 jobs:
-  test:
-    name: Test the role
+  lint:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
-      - name: Check out the role
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: pip install -r tests/requirements.txt
+      - run: tests/lint.sh
 
-      - name: Install Ansible and ansible-lint
-        run: |
-          python3 -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/pip" install \
-            ansible-core==2.21.7 ansible-lint==26.11.1 cryptography==50.0.2
-          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+  role:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - ubuntu:24.04
+          - debian:13
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: pip install -r tests/requirements.txt
+      - run: tests/run.sh "$IMAGE"
+        env:
+          IMAGE: ${{ matrix.image }}
 
-      - name: Check the syntax
-        run: |
-          ansible-playbook -i tests/inventory tests/test.yml --syntax-check 2>&1 |
-            tee "$RUNNER_TEMP/syntax.log"
-          ! grep -i deprecat "$RUNNER_TEMP/syntax.log"
+  ci:
+    if: always()
+    needs:
+      - lint
+      - role
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: test "$RESULTS" = "success success"
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
 
-      - name: Lint
-        run: |
-          ansible-lint 2>&1 | tee "$RUNNER_TEMP/lint.log"
-          ! grep -i deprecat "$RUNNER_TEMP/lint.log"
-
-      - name: Set the default hostname
-        run: |
-          ansible-playbook -i web01.example.com, -c local tests/test.yml
-          test "$(hostname)" = web01
-          test "$(cat /etc/hostname)" = web01
-
-      - name: Set a custom hostname, then again without a change
-        run: |
-          apply() {
-            ansible-playbook -i web01.example.com, -c local tests/test.yml \
-              -e hostname_custom_name=role-test
-          }
-          apply
-          test "$(hostname)" = role-test
-          test "$(cat /etc/hostname)" = role-test
-          apply | tee "$RUNNER_TEMP/second.log"
-          grep -q 'changed=0 .*failed=0' "$RUNNER_TEMP/second.log"
+  publish:
+    if: github.ref_type == 'tag'
+    needs: ci
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: pip install -r tests/requirements.txt
+      - run: >-
+          ansible-galaxy role import --branch "$GITHUB_REF_NAME"
+          "$GITHUB_REPOSITORY_OWNER" "${GITHUB_REPOSITORY#*/}"
+        env:
+          ANSIBLE_GALAXY_SERVER_LIST: galaxy
+          ANSIBLE_GALAXY_SERVER_GALAXY_URL: https://galaxy.ansible.com/
+          ANSIBLE_GALAXY_SERVER_GALAXY_TOKEN: ${{ secrets.GALAXY_API_KEY }}
