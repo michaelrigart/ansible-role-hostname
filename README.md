@@ -29,7 +29,7 @@ Example Playbook
 - name: Set the hostname
   hosts: servers
   roles:
-    - role: MichaelRigart.hostname
+    - role: michaelrigart.hostname
       become: true
       hostname_custom_name: custom-name
 ```
