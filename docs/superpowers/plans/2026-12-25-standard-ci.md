@@ -5,7 +5,7 @@
 **Goal:** the hostname role runs the standard CI on Ubuntu 24.04 and Debian 13, in a container with
 systemd, and is ready to publish from a tag.
 
-**Spec:** [One standard CI and Galaxy release for the 26 roles](https://github.com/michaelrigart/ansible-role-aliases/blob/feat/standard-ci/docs/superpowers/specs/2026-12-25-standard-ci-design.md),
+**Spec:** [One standard CI and Galaxy release for the 26 roles](https://github.com/michaelrigart/ansible-role-aliases/blob/main/docs/superpowers/specs/2026-12-25-standard-ci-design.md),
 in `michaelrigart/ansible-role-aliases`, signed in `609a894b6ab9e0be755699931f11b58093425dab`; step 2
 
 **Status:** Implemented by the pull request from `feat/standard-ci`; Task 5, steps 2 to 4, run on that pull request
@@ -16,8 +16,8 @@ in `michaelrigart/ansible-role-aliases`, signed in `609a894b6ab9e0be755699931f11
   with `--privileged`: systemd, `hostnamectl` and unmounting need it.
 - Docker mounts `/etc/hostname` from outside, and `hostnamectl` cannot replace a mounted file. The test
   unmounts it first.
-- Without a running systemd, Ansible's module writes the file itself and every name check still passes.
-  So the test fails when systemd is not up.
+- Without a running systemd, Ansible's module writes only `/etc/hostname` and the live name stays. The test
+  checks systemd first, so that such a failure names its cause.
 
 ## Global constraints
 
@@ -29,7 +29,7 @@ in `michaelrigart/ansible-role-aliases`, signed in `609a894b6ab9e0be755699931f11
 
 ## Review focus
 
-1. systemd does not start in the container: the test fails, and does not pass through the fallback.
+1. systemd does not start in the container: the test fails and says so.
 2. A check that fails inside the container: `tests/run.sh` exits non-zero and removes the container.
 3. A check of the old workflow that is missing in the new files (table below).
 
@@ -54,7 +54,8 @@ in `michaelrigart/ansible-role-aliases`, signed in `609a894b6ab9e0be755699931f11
   so cryptography has its pinned version too, and `/sbin/init` as command.
 - [x] **Step 2:** `tests/run.sh <image>`: builds that image, starts it with `--privileged`, its own cgroup
   namespace, tmpfs on `/run` and `/tmp` and the role read-only at `/role`, runs `/role/tests/cases.sh` in
-  it, and removes the container in every case. Without an image: usage, exit 1.
+  it, and removes the container it created in every case, never another one. Without an image: usage,
+  exit 1.
 - [x] **Step 3:** `tests/cases.sh`:
   1. waits at most 60 seconds for systemd and fails unless its state is `running` or `degraded`;
   2. unmounts `/etc/hostname`;
