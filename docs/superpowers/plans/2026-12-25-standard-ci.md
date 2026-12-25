@@ -8,7 +8,7 @@ systemd, and is ready to publish from a tag.
 **Spec:** [One standard CI and Galaxy release for the 26 roles](https://github.com/michaelrigart/ansible-role-aliases/blob/feat/standard-ci/docs/superpowers/specs/2026-12-25-standard-ci-design.md),
 in `michaelrigart/ansible-role-aliases`, signed in `609a894b6ab9e0be755699931f11b58093425dab`; step 2
 
-**Status:** In progress
+**Status:** Implemented by the pull request from `feat/standard-ci`; Task 5, steps 2 to 4, run on that pull request
 
 ## What is special here
 
@@ -38,62 +38,62 @@ in `michaelrigart/ansible-role-aliases`, signed in `609a894b6ab9e0be755699931f11
 **Depends on:** nothing
 **Files:** create `tests/lint.sh`, `tests/requirements.txt`; `.ansible-lint` already equals the one of aliases
 
-- [ ] **Step 1:** Copy `tests/lint.sh` from aliases, with its executable bit, and write
+- [x] **Step 1:** Copy `tests/lint.sh` from aliases, with its executable bit, and write
   `tests/requirements.txt`.
-- [ ] **Step 2:** In a virtual environment with those requirements, `tests/lint.sh` exits 0. With a task
+- [x] **Step 2:** In a virtual environment with those requirements, `tests/lint.sh` exits 0. With a task
   without a name in `tasks/main.yml` it fails; restore it.
-- [ ] **Step 3:** Commit: `Lint the role with the shared script`
+- [x] **Step 3:** Commit: `Lint the role with the shared script`
 
 ## Task 2: The role in a container with systemd
 
 **Depends on:** Task 1 (`tests/requirements.txt`)
 **Files:** create `tests/Dockerfile`, `tests/run.sh`, `tests/cases.sh`
 
-- [ ] **Step 1:** `tests/Dockerfile`, on the image given as `IMAGE`: `dbus`, `hostname`, `python3-venv` and
+- [x] **Step 1:** `tests/Dockerfile`, on the image given as `IMAGE`: `dbus`, `hostname`, `python3-venv` and
   `systemd-sysv`, ansible-core in `/opt/ansible` with `tests/requirements.txt` as pip's constraints file,
   so cryptography has its pinned version too, and `/sbin/init` as command.
-- [ ] **Step 2:** `tests/run.sh <image>`: builds that image, starts it with `--privileged`, its own cgroup
+- [x] **Step 2:** `tests/run.sh <image>`: builds that image, starts it with `--privileged`, its own cgroup
   namespace, tmpfs on `/run` and `/tmp` and the role read-only at `/role`, runs `/role/tests/cases.sh` in
   it, and removes the container in every case. Without an image: usage, exit 1.
-- [ ] **Step 3:** `tests/cases.sh`:
+- [x] **Step 3:** `tests/cases.sh`:
   1. waits at most 60 seconds for systemd and fails unless its state is `running` or `degraded`;
   2. unmounts `/etc/hostname`;
   3. applies `tests/test.yml` for `web01.example.com` without a custom name: `hostname` and
      `/etc/hostname` are `web01`;
   4. applies it with `hostname_custom_name=role-test`: both are `role-test`;
   5. applies it again: `changed=0` and `failed=0`.
-- [ ] **Step 4:** `tests/run.sh` ends with `PASS` for `ubuntu:24.04` and for `debian:13`.
-- [ ] **Step 5:** Each of these makes `tests/run.sh` exit non-zero through the check named, and is then
+- [x] **Step 4:** `tests/run.sh` ends with `PASS` for `ubuntu:24.04` and for `debian:13`.
+- [x] **Step 5:** Each of these makes `tests/run.sh` exit non-zero through the check named, and is then
   restored: the default changed to `inventory_hostname` (default name); `hostname_custom_name` ignored
   (custom name); a task that always reports a change (second run); `sleep infinity` for `/sbin/init`
   (systemd). No container is left behind.
-- [ ] **Step 6:** `tests/lint.sh` passes. Commit: `Test the role in a container with systemd`
+- [x] **Step 6:** `tests/lint.sh` passes. Commit: `Test the role in a container with systemd`
 
 ## Task 3: The workflow
 
 **Depends on:** Tasks 1 and 2 (it calls both scripts)
 **Files:** replace `.github/workflows/ci.yml`
 
-- [ ] **Step 1:** Copy it from aliases. `git hash-object` gives one id for each of the three shared files.
-- [ ] **Step 2:** `tests/lint.sh` passes. Commit: `Run the standard CI and publish from a version tag`
+- [x] **Step 1:** Copy it from aliases. `git hash-object` gives one id for each of the three shared files.
+- [x] **Step 2:** `tests/lint.sh` passes. Commit: `Run the standard CI and publish from a version tag`
 
 ## Task 4: Metadata and README
 
 **Depends on:** nothing
 **Files:** modify `meta/main.yml`, `README.md`
 
-- [ ] **Step 1:** `namespace: michaelrigart` as the first key of `galaxy_info`, and
+- [x] **Step 1:** `namespace: michaelrigart` as the first key of `galaxy_info`, and
   `michaelrigart.hostname` in the README's example. `MichaelRigart.` is left nowhere in `README.md`,
   `meta` or `tests`.
-- [ ] **Step 2:** Galaxy's importer 0.4.45, in scratch, loads the role: name `hostname`, namespace
+- [x] **Step 2:** Galaxy's importer 0.4.45, in scratch, loads the role: name `hostname`, namespace
   `michaelrigart`, no error.
-- [ ] **Step 3:** `tests/lint.sh` passes. Commit: `Publish under the michaelrigart namespace`
+- [x] **Step 3:** `tests/lint.sh` passes. Commit: `Publish under the michaelrigart namespace`
 
 ## Task 5: On GitHub
 
 **Depends on:** Tasks 1 to 4
 
-- [ ] **Step 1:** Early proof of systemd on GitHub's runners, before the final review: push the branch with
+- [x] **Step 1:** Early proof of systemd on GitHub's runners, before the final review: push the branch with
   one extra commit that also starts the workflow on pushes to `feat/standard-ci`. Both `role` jobs are
   green. Then put the remote branch back on the real head with `--force-with-lease`.
 - [ ] **Step 2:** Compare the shared files with aliases again, then the final review and the pre-merge review.
