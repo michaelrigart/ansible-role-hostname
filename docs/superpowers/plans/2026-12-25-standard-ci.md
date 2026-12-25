@@ -50,8 +50,8 @@ in `michaelrigart/ansible-role-aliases`, signed in `609a894b6ab9e0be755699931f11
 **Files:** create `tests/Dockerfile`, `tests/run.sh`, `tests/cases.sh`
 
 - [ ] **Step 1:** `tests/Dockerfile`, on the image given as `IMAGE`: `dbus`, `hostname`, `python3-venv` and
-  `systemd-sysv`, ansible-core at the version of `tests/requirements.txt` in `/opt/ansible`, and
-  `/sbin/init` as command.
+  `systemd-sysv`, ansible-core in `/opt/ansible` with `tests/requirements.txt` as pip's constraints file,
+  so cryptography has its pinned version too, and `/sbin/init` as command.
 - [ ] **Step 2:** `tests/run.sh <image>`: builds that image, starts it with `--privileged`, its own cgroup
   namespace, tmpfs on `/run` and `/tmp` and the role read-only at `/role`, runs `/role/tests/cases.sh` in
   it, and removes the container in every case. Without an image: usage, exit 1.
