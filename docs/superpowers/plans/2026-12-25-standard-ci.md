@@ -25,7 +25,9 @@ in `michaelrigart/ansible-role-aliases`, signed in `609a894b6ab9e0be755699931f11
 - `tests/requirements.txt`: `ansible-core==2.21.7`, `ansible-lint==26.11.1`, `cryptography==50.0.2`.
   No other dependency; the tests need no collection.
 - `tasks/main.yml` does not change. No tag is pushed.
-- One test container at a time on this machine, with `hostname` in the name of container and image.
+- The role tests run on GitHub, on the pull request. Locally only checks without a container run:
+  `tests/lint.sh`, shell syntax and metadata. The local runs under Task 2 date from before this rule.
+- The container and the image have `hostname` in their name.
 
 ## Review focus
 
